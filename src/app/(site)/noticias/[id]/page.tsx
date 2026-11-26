@@ -12,6 +12,15 @@ const GALLERY_COLS: Record<number, string> = {
   4: "grid-cols-2",
 };
 
+// A content line written as [Name](/files/pdf/file.pdf) is shown as a document button.
+const PDF_LINE = /^\[([^\]]+)\]\(((?:\/(?!\/)|https:\/\/)[^\s)]+\.pdf)\)$/i;
+
+// Returns the documents of a paragraph made only of PDF lines, otherwise null.
+function parseDocumentos(paragrafo: string) {
+  const matches = paragrafo.trim().split("\n").map((linha) => linha.trim().match(PDF_LINE));
+  return matches.every((m) => m !== null) ? matches.map((m) => ({ nome: m[1], href: m[2] })) : null;
+}
+
 export default async function NoticiaPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const noticiaId = parseInt(id);
@@ -106,24 +115,47 @@ export default async function NoticiaPage({ params }: { params: Promise<{ id: st
               )}
               {noticia.conteudo && (
                 <div className="space-y-4 text-black">
-                  {noticia.conteudo.split('\n\n').map((paragrafo, index) => (
-                    <p key={paragrafo.slice(0,10) + index} className="whitespace-pre-line">
-                      {paragrafo}
-                      {noticia.id === 3 && index === 0 && (
-                        <>
-                          {' '}
-                          <a
-                            href="/files/pdf/relatorios-de-contas/Relatorio-contas-2024.pdf"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-blue-700 underline ml-2"
-                          >
-                            aqui
-                          </a>
-                        </>
-                      )}
-                    </p>
-                  ))}
+                  {noticia.conteudo.split('\n\n').map((paragrafo, index) => {
+                    const key = paragrafo.slice(0,10) + index;
+                    const documentos = parseDocumentos(paragrafo);
+                    if (documentos) {
+                      return (
+                        <ul key={key} className="not-prose space-y-3">
+                          {documentos.map((doc, i) => (
+                            <li key={doc.href + i}>
+                              <a
+                                href={doc.href}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="flex items-center justify-between gap-3 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 font-semibold text-blue-800 transition-colors hover:bg-blue-100"
+                              >
+                                <span>{doc.nome}</span>
+                                <span className="shrink-0 rounded bg-blue-800 px-2 py-1 text-xs text-white">PDF</span>
+                              </a>
+                            </li>
+                          ))}
+                        </ul>
+                      );
+                    }
+                    return (
+                      <p key={key} className="whitespace-pre-line">
+                        {paragrafo}
+                        {noticia.id === 3 && index === 0 && (
+                          <>
+                            {' '}
+                            <a
+                              href="/files/pdf/relatorios-de-contas/Relatorio-contas-2024.pdf"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-blue-700 underline ml-2"
+                            >
+                              aqui
+                            </a>
+                          </>
+                        )}
+                      </p>
+                    );
+                  })}
                   {(() => {
                     const partes = noticia.conteudo.split('\n\n');
                     const ultimaLinha = partes[partes.length - 1];
